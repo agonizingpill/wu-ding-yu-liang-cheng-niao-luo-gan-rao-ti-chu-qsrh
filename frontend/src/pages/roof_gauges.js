@@ -21,6 +21,14 @@
       "label": "称重已归零"
     },
     {
+      "name": "suspended",
+      "label": "停判"
+    },
+    {
+      "name": "epoch",
+      "label": "分析代次"
+    },
+    {
       "name": "window",
       "label": "观测时段"
     }

@@ -2,10 +2,15 @@ import json
 from pathlib import Path
 from traceback import print_exc
 
-from core.queueing import QUEUE, broker
+from core.queueing import QUEUE, broker, current_epoch
 from domain.learning import calculate
 
 pulse = Path('/tmp/compute-heartbeat')
+
+def stale(job):
+    """停判后旧分析号失效：任务入队时代次落后于秤架当前代次即作废。"""
+    epoch = current_epoch(job.get('gauge', ''))
+    return epoch is not None and job.get('epoch', 0) < epoch
 
 def serve():
     while True:
@@ -15,9 +20,13 @@ def serve():
         if item is None:
             continue
         job = json.loads(item)
-        status = {'owner': job['owner'], 'input': job['input']}
+        status = {'owner': job['owner'], 'input': job['input'], 'epoch': job.get('epoch', 0),
+                  'gauge': job.get('gauge', '')}
         try:
-            status.update(status='ready', result=calculate(job['input']))
+            if stale(job):
+                status.update(status='rejected', detail='秤架已停判，旧分析号失效，请重算')
+            else:
+                status.update(status='ready', result=calculate(job['input']))
         except ValueError as exc:
             status.update(status='rejected', detail=str(exc))
         except Exception:
